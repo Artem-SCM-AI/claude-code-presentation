@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How to Build Any Presentation with Claude Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* ── RESET ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0; padding: 0;
+  font-family: 'Press Start 2P', monospace;
+  border-radius: 0;
+  text-shadow: none;
+}
+
+:root {
+  --g: #3dd68c;
+  --r: #e83c3c;
+  --y: #f5c518;
+  --b: #3b9eed;
+  --w: #ffffff;
+  --k: #000000;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-size: 8px;
+}
+
+/* ── HUD TOP ── */
+#hud-top {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  background: #000;
+  border-bottom: 4px solid var(--y);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  z-index: 200;
+}
+
+#level   { font-size: 9px; color: var(--y); letter-spacing: 1px; }
+#hud-mid { font-size: 7px; color: var(--b); letter-spacing: 1px; }
+#lives   { font-size: 9px; color: var(--r); letter-spacing: 3px; }
+
+/* ── HUD BOTTOM ── */
+#hud-bot {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: 68px;
+  background: #000;
+  border-top: 4px solid var(--y);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 200;
+}
+
+/* ── D-PAD ── */
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 0;
+}
+.dpad-empty { width: 18px; height: 18px; background: #000; }
+.dpad-btn {
+  width: 18px; height: 18px;
+  background: var(--b);
+  color: #000;
+  font-size: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  user-select: none;
+  box-shadow: 2px 2px 0 0 #000, 0 2px 0 0 #000, 2px 0 0 0 #000;
+}
+.dpad-center { width: 18px; height: 18px; background: #222; }
+.dpad-btn.pressed,
+.dpad-btn:active {
+  background: #fff;
+  color: #000;
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* ── DOTS ── */
+#dots { display: flex; gap: 5px; align-items: center; }
+.pdot {
+  width: 7px; height: 7px;
+  background: #333;
+  cursor: pointer;
+}
+.pdot.on { background: var(--y); }
+
+/* ── CTRL HINT ── */
+.hint { font-size: 5px; color: #444; text-align: right; line-height: 2.2; }
+
+/* ── DECK ── */
+#deck {
+  position: fixed;
+  top: 36px; bottom: 68px;
+  left: 0; right: 0;
+  overflow: hidden;
+}
+
+/* ── SLIDES ── */
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 16px 24px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(100%);
+  transition: transform 100ms steps(3, end), opacity 80ms step-end;
+  pointer-events: none;
+}
+.slide.is-active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: all;
+}
+.slide.is-before {
+  opacity: 0;
+  transform: translateX(-100%);
+}
+
+.inner {
+  width: 100%;
+  max-width: 900px;
+}
+
+/* ── PIXEL BOX BORDERS (no blur, pure spread) ── */
+.pb  { box-shadow: 0 0 0 4px var(--b);   padding: 12px; }
+.pg  { box-shadow: 0 0 0 4px var(--g);   padding: 12px; }
+.py  { box-shadow: 0 0 0 4px var(--y);   padding: 12px; }
+.pr  { box-shadow: 0 0 0 4px var(--r);   padding: 12px; }
+.pw  { box-shadow: 0 0 0 4px var(--w);   padding: 12px; }
+/* double NES dialog */
+.pdialog { box-shadow: 0 0 0 4px var(--w), 0 0 0 8px var(--b); padding: 14px; }
+
+/* ── DIVIDER ── */
+.div { width: 64px; height: 4px; background: var(--y); margin: 10px 0; }
+
+/* ── TYPOGRAPHY ── */
+h2 {
+  font-size: clamp(10px, 1.5vw, 14px);
+  color: var(--y);
+  line-height: 2;
+  margin-bottom: 4px;
+  letter-spacing: 1px;
+}
+h2.cur::after {
+  content: '█';
+  color: var(--y);
+  animation: blink 1s step-start infinite;
+  margin-left: 3px;
+}
+
+.sm  { font-size: clamp(5px, 0.85vw, 7px); line-height: 2.2; }
+.med { font-size: clamp(6px, 1vw, 9px);    line-height: 2; }
+.gc  { color: var(--g); }
+.rc  { color: var(--r); }
+.yc  { color: var(--y); }
+.bc  { color: var(--b); }
+.dc  { color: #666; }
+
+/* ── LIST ── */
+ul.nl { list-style: none; }
+ul.nl li {
+  font-size: clamp(5px, 0.85vw, 7px);
+  line-height: 2.8;
+  display: flex; gap: 8px; align-items: baseline;
+}
+ul.nl li::before { content: '▶'; color: var(--g); flex-shrink: 0; }
+
+/* ── CODE ── */
+pre {
+  background: #000;
+  box-shadow: 0 0 0 4px var(--g);
+  color: var(--g);
+  font-size: clamp(5px, 0.8vw, 7px);
+  line-height: 2;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow: hidden;
+  font-family: 'Press Start 2P', monospace;
+}
+.clabel { font-size: 6px; color: var(--b); margin-bottom: 6px; }
+
+/* ── GRIDS ── */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.g3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+
+/* ── VS TABLE ── */
+.vsr {
+  font-size: clamp(5px, 0.8vw, 6px);
+  padding: 4px 0;
+  border-bottom: 2px solid #1a1a1a;
+  display: flex; gap: 6px; align-items: center;
+  line-height: 1.6;
+}
+.vsr:last-child { border: none; }
+
+/* ── MAN CITY CARD ── */
+.mc {
+  background: #0e2440;
+  box-shadow: 0 0 0 4px #6cc9e5;
+  padding: 12px;
+}
+.mc-badge { font-size: 5px; color: #6cc9e5; letter-spacing: 1px; margin-bottom: 8px; }
+.mc-t     { font-size: clamp(7px, 1.1vw, 9px); color: #fff; line-height: 2; margin-bottom: 6px; }
+.mc-grid  { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
+.mc-n     { font-size: clamp(11px, 1.8vw, 16px); color: #6cc9e5; text-align: center; display: block; }
+.mc-l     { font-size: 5px; color: #6cc9e5; text-align: center; display: block; margin-top: 3px; opacity: 0.55; }
+
+/* ── LINKS ── */
+.lk {
+  display: flex; align-items: center; gap: 8px;
+  font-size: clamp(5px, 0.85vw, 7px);
+  color: var(--g);
+  padding: 8px 0;
+  border-bottom: 2px solid #1a1a1a;
+  text-decoration: none;
+  cursor: pointer;
+}
+.lk:last-child { border: none; }
+.lk:hover { color: var(--y); }
+.lk-sub { font-size: 5px; color: #444; min-width: 24px; }
+
+/* ── ANIMATIONS ── */
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.blink { animation: blink 1s step-start infinite; }
+.blink-fast { animation: blink 0.6s step-start infinite; }
+
+/* ── SLIDE 1 ── */
+#s1 { text-align: center; }
+.s1-stars { font-size: 9px; color: var(--y); letter-spacing: 10px; }
+.s1-title { font-size: clamp(16px, 3vw, 28px); color: var(--y); line-height: 1.8; letter-spacing: 3px; margin: 12px 0; }
+.s1-sub   { font-size: clamp(8px, 1.3vw, 11px); color: #fff; line-height: 2.2; letter-spacing: 2px; margin: 6px 0; }
+.s1-press { font-size: clamp(9px, 1.5vw, 13px); color: var(--y); letter-spacing: 4px; margin: 18px 0 10px; }
+.s1-copy  { font-size: 6px; color: #444; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+
+<!-- HUD TOP -->
+<div id="hud-top">
+  <span id="level">WORLD 1-1</span>
+  <span id="hud-mid">CLAUDE CODE</span>
+  <span id="lives">♥ ♥ ♥</span>
+</div>
+
+<!-- HUD BOTTOM -->
+<div id="hud-bot">
+  <div class="dpad">
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-u">▲</button>
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-l">◄</button>
+    <div class="dpad-center"></div>
+    <button class="dpad-btn" id="btn-r">►</button>
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-d">▼</button>
+    <div class="dpad-empty"></div>
+  </div>
+
+  <div id="dots"></div>
+
+  <div class="hint">ARROW KEYS<br>OR SWIPE</div>
+</div>
+
+<!-- DECK -->
+<main id="deck">
+
+<!-- 1-1 TITLE SCREEN -->
+<section class="slide" id="s1">
+  <div class="inner">
+    <div class="s1-stars">★ ★ ★ ★ ★ ★ ★ ★</div>
+    <div class="s1-title">CLAUDE CODE</div>
+    <div class="s1-sub">HOW TO BUILD ANY<br>PRESENTATION</div>
+    <div class="s1-stars">★ ★ ★ ★ ★ ★ ★ ★</div>
+    <div class="s1-press blink">▶ PRESS START ◀</div>
+    <div class="s1-copy">© 2026 ARTEM STEPANENKO</div>
+  </div>
+</section>
+
+<!-- 1-2 WHAT IS CLAUDE CODE -->
+<section class="slide" id="s2">
+  <div class="inner">
+    <h2 class="cur">WHAT IS CLAUDE CODE?</h2>
+    <div class="div"></div>
+    <div class="g3" style="margin-bottom:14px">
+      <div class="pb" style="text-align:center">
+        <div class="med bc" style="margin-bottom:6px">⌨</div>
+        <div class="sm">TERMINAL<br>CLI</div>
+      </div>
+      <div class="pb" style="text-align:center">
+        <div class="med bc" style="margin-bottom:6px">🖥</div>
+        <div class="sm">VS CODE<br>JETBRAINS</div>
+      </div>
+      <div class="pb" style="text-align:center">
+        <div class="med bc" style="margin-bottom:6px">📱</div>
+        <div class="sm">DESKTOP<br>APP</div>
+      </div>
+    </div>
+    <ul class="nl">
+      <li>WRITE IN NATURAL LANGUAGE</li>
+      <li>CODES, RUNS AND DEPLOYS</li>
+      <li>READS YOUR FULL PROJECT</li>
+      <li>MADE BY ANTHROPIC</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 1-3 HTML VS POWERPOINT -->
+<section class="slide" id="s3">
+  <div class="inner">
+    <h2 class="cur">HTML VS POWERPOINT</h2>
+    <div class="div"></div>
+    <div class="g2">
+      <div class="pr">
+        <div class="med rc" style="margin-bottom:10px">❌ POWERPOINT</div>
+        <div class="vsr"><span class="rc">✗</span><span class="sm">NEEDS SOFTWARE TO OPEN</span></div>
+        <div class="vsr"><span class="rc">✗</span><span class="sm">FILE ATTACHMENT CHAOS</span></div>
+        <div class="vsr"><span class="rc">✗</span><span class="sm">STATIC, NO ANIMATIONS</span></div>
+        <div class="vsr"><span class="rc">✗</span><span class="sm">BREAKS ON OTHER PLATFORMS</span></div>
+        <div class="vsr"><span class="rc">✗</span><span class="sm">NO VERSION CONTROL</span></div>
+      </div>
+      <div class="pg">
+        <div class="med gc" style="margin-bottom:10px">✅ HTML SLIDES</div>
+        <div class="vsr"><span class="gc">✓</span><span class="sm">JUST A BROWSER</span></div>
+        <div class="vsr"><span class="gc">✓</span><span class="sm">SHAREABLE LINK</span></div>
+        <div class="vsr"><span class="gc">✓</span><span class="sm">REAL ANIMATIONS</span></div>
+        <div class="vsr"><span class="gc">✓</span><span class="sm">WORKS ON ANY DEVICE</span></div>
+        <div class="vsr"><span class="gc">✓</span><span class="sm">GIT + FULL HISTORY</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2-1 FIRST PROMPT -->
+<section class="slide" id="s4">
+  <div class="inner">
+    <h2 class="cur">YOUR FIRST PROMPT</h2>
+    <div class="div"></div>
+    <div class="g2">
+      <ul class="nl">
+        <li>TITLE + SLIDE COUNT</li>
+        <li>CONTENT PER SLIDE</li>
+        <li>DARK/LIGHT + COLORS</li>
+        <li>TARGET AUDIENCE</li>
+        <li>"SINGLE HTML FILE"</li>
+      </ul>
+      <div>
+        <div class="clabel">▶ EXAMPLE PROMPT</div>
+        <pre>CREATE A 8-SLIDE DECK
+TITLED "MY REPORT".
+
+SLIDES:
+1. TITLE — NAME, DATE
+2. KEY METRICS (3 KPIS)
+3. CAMPAIGN TABLE
+
+DARK BG, BLUE ACCENT.
+AUDIENCE: EXEC TEAM.
+SINGLE HTML FILE.</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2-2 ITERATION -->
+<section class="slide" id="s5">
+  <div class="inner">
+    <h2 class="cur">FOLLOW-UP PROMPTS</h2>
+    <div class="div"></div>
+    <div class="g2">
+      <div class="pdialog">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="sm yc">"SLIDE 3 FONT TOO SMALL"</div>
+          <div class="sm yc">"ADD PROGRESS BAR"</div>
+          <div class="sm yc">"ADD SLIDE NUMBERS"</div>
+          <div class="sm yc">"HIGHLIGHT THE CODE"</div>
+          <div class="sm yc">"ADD SWIPE SUPPORT"</div>
+        </div>
+      </div>
+      <div>
+        <ul class="nl" style="margin-bottom:12px">
+          <li>REFERENCE SLIDE BY NUMBER</li>
+          <li>ONE CHANGE AT A TIME</li>
+          <li>OPEN FILE AFTER EACH EDIT</li>
+          <li>COMMIT BEFORE BIG CHANGES</li>
+        </ul>
+        <div class="pb">
+          <div class="sm bc">TIP: AFTER 5+ EDITS —</div>
+          <div class="sm" style="margin-top:4px">"CLEAN UP UNUSED CSS"</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2-3 ADDING IMAGES -->
+<section class="slide" id="s6">
+  <div class="inner">
+    <h2 class="cur">ADDING VISUALS</h2>
+    <div class="div"></div>
+    <div class="g3" style="margin-bottom:14px">
+      <div class="py">
+        <div class="med yc" style="margin-bottom:8px">🖼 LOCAL</div>
+        <div class="sm">EMBED AS BASE64<br>NO EXTERNAL DEPS</div>
+      </div>
+      <div class="pb">
+        <div class="med bc" style="margin-bottom:8px">🔗 URL</div>
+        <div class="sm">FAST PROTOTYPE<br>NEEDS INTERNET</div>
+      </div>
+      <div class="pg">
+        <div class="med gc" style="margin-bottom:8px">✏ SVG</div>
+        <div class="sm">CLAUDE DRAWS IT<br>INFINITELY SCALABLE</div>
+      </div>
+    </div>
+    <div class="pdialog">
+      <div class="sm gc">▶ "DRAW AN SVG DIAGRAM OF A 4-STEP PROCESS"</div>
+      <div class="sm" style="margin-top:6px">FOR ICONS: "USE INLINE SVG — NO LIBRARY"</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3-1 GITHUB PAGES -->
+<section class="slide" id="s7">
+  <div class="inner">
+    <h2 class="cur">DEPLOY TO GITHUB PAGES</h2>
+    <div class="div"></div>
+    <div class="g2">
+      <ul class="nl">
+        <li>GIT INIT + GIT ADD .</li>
+        <li>GIT COMMIT -M "DECK"</li>
+        <li>CREATE GITHUB REPO</li>
+        <li>GIT PUSH ORIGIN MAIN</li>
+        <li>SETTINGS → PAGES</li>
+      </ul>
+      <div>
+        <div class="clabel">▶ SHORTCUT PROMPT</div>
+        <pre>"PUSH TO GITHUB.
+CREATE PUBLIC REPO
+MY-PRESENTATION.
+ENABLE PAGES.
+SHOW ME THE LINK."</pre>
+        <div style="margin-top:12px;text-align:center">
+          <span class="med gc blink">★ YOU'RE LIVE! ★</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3-2 REAL EXAMPLE -->
+<section class="slide" id="s8">
+  <div class="inner">
+    <h2 class="cur">REAL EXAMPLE</h2>
+    <div class="div"></div>
+    <div class="g2" style="align-items:center">
+      <ul class="nl">
+        <li>FOR A 9-YEAR-OLD PLAYER</li>
+        <li>13 SLIDES, MAN CITY THEME</li>
+        <li>SVG FIELD DIAGRAMS</li>
+        <li>PLAYER CARDS: HAALAND</li>
+        <li>ONE CONVERSATION</li>
+        <li>~20 MINUTES TO BUILD</li>
+      </ul>
+      <div class="mc">
+        <div class="mc-badge">⚽ MAN CITY TRAINING DECK</div>
+        <div class="mc-t">LUKYAN'S<br>FOOTBALL PLAN</div>
+        <div style="font-size:5px;color:#6cc9e5;opacity:0.4;line-height:1.8">ARTEM-SCM-AI.GITHUB.IO/<br>LIFE-BUILDER-OS/LUKYAN-TRAINING/</div>
+        <div class="mc-grid">
+          <div><span class="mc-n">13</span><span class="mc-l">SLIDES</span></div>
+          <div><span class="mc-n">~20</span><span class="mc-l">MINUTES</span></div>
+          <div><span class="mc-n">0</span><span class="mc-l">SKILLS</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4-1 TEMPLATE -->
+<section class="slide" id="s9">
+  <div class="inner">
+    <h2 class="cur">TEMPLATE PROMPT</h2>
+    <div class="div"></div>
+    <div class="clabel" style="margin-bottom:8px">▶ COPY AND FILL IN THE CAPS</div>
+    <pre>CREATE A N-SLIDE PRESENTATION
+TITLED "YOUR TITLE HERE".
+
+SLIDES:
+1. TITLE — NAME, DATE, TAGLINE
+2. [TOPIC] — [CONTENT]
+3. [TOPIC] — [CONTENT]
+... ONE LINE PER SLIDE
+
+STYLE: DARK/LIGHT, COLOR ACCENT,
+       MINIMAL/BOLD/PLAYFUL.
+AUDIENCE: WHO WILL SEE THIS.
+
+SINGLE HTML FILE + CSS + JS.
+KEYBOARD NAV, TOUCH SWIPE,
+ANIMATIONS. NO SCROLL.</pre>
+  </div>
+</section>
+
+<!-- 4-2 LINKS -->
+<section class="slide" id="s10">
+  <div class="inner">
+    <h2 class="cur">PLAYER 1</h2>
+    <div class="div"></div>
+    <div style="margin-bottom:14px">
+      <a class="lk" href="https://artem.org.ua" target="_blank" rel="noopener">
+        <span class="lk-sub">WEB</span>▶ ARTEM.ORG.UA
+      </a>
+      <a class="lk" href="https://github.com/Artem-SCM-AI" target="_blank" rel="noopener">
+        <span class="lk-sub">GIT</span>▶ GITHUB.COM/ARTEM-SCM-AI
+      </a>
+      <div class="lk">
+        <span class="lk-sub">TG</span>▶ THE LIFE BUILDER OS
+      </div>
+      <a class="lk" href="https://www.threads.net/@artem.org.ua" target="_blank" rel="noopener">
+        <span class="lk-sub">THR</span>▶ @ARTEM.ORG.UA
+      </a>
+    </div>
+    <div class="pdialog" style="text-align:center">
+      <div class="sm" style="margin-bottom:6px">BUILT WITH CLAUDE CODE</div>
+      <div class="med yc blink">▶ CLAUDE.AI/CODE ◀</div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+const WORLDS = ['WORLD 1-1','WORLD 1-2','WORLD 1-3','WORLD 2-1','WORLD 2-2','WORLD 2-3','WORLD 3-1','WORLD 3-2','WORLD 4-1','WORLD 4-2'];
+
+class Deck {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.total  = this.slides.length;
+    this.cur    = 0;
+    this.locked = false;
+    this.buildNav();
+    this.show(0, false);
+    this.bind();
+  }
+
+  buildNav() {
+    const wrap = document.getElementById('dots');
+    this.dots  = this.slides.map((_, i) => {
+      const d = document.createElement('div');
+      d.className = 'pdot';
+      d.addEventListener('click', () => this.show(i));
+      wrap.appendChild(d);
+      return d;
+    });
+    this.lvlEl = document.getElementById('level');
+  }
+
+  show(idx, animate = true) {
+    if (idx < 0 || idx >= this.total) return;
+    if (this.locked && animate) return;
+    this.cur = idx;
+
+    this.slides.forEach((s, i) => {
+      s.classList.remove('is-active', 'is-before');
+      if (i === idx)     s.classList.add('is-active');
+      else if (i < idx)  s.classList.add('is-before');
+    });
+
+    this.dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+    this.lvlEl.textContent = WORLDS[idx] || `SLIDE ${idx + 1}`;
+
+    if (animate) {
+      this.locked = true;
+      setTimeout(() => this.locked = false, 130);
+    }
+  }
+
+  next() { this.show(this.cur + 1); }
+  prev() { this.show(this.cur - 1); }
+
+  flash(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('pressed');
+    setTimeout(() => el.classList.remove('pressed'), 120);
+  }
+
+  bind() {
+    // D-pad buttons
+    document.getElementById('btn-u').addEventListener('click', () => this.prev());
+    document.getElementById('btn-l').addEventListener('click', () => this.prev());
+    document.getElementById('btn-r').addEventListener('click', () => this.next());
+    document.getElementById('btn-d').addEventListener('click', () => this.next());
+
+    // Keyboard
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+        e.preventDefault(); this.flash('btn-r'); this.next();
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault(); this.flash('btn-l'); this.prev();
+      }
+    });
+
+    // Touch swipe
+    let sx = 0, sy = 0;
+    document.addEventListener('touchstart', e => {
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+        dx < 0 ? this.next() : this.prev();
+      }
+    });
+
+    // Mouse wheel
+    let wt;
+    document.addEventListener('wheel', e => {
+      e.preventDefault();
+      clearTimeout(wt);
+      wt = setTimeout(() => { e.deltaY > 0 ? this.next() : this.prev(); }, 30);
+    }, { passive: false });
+  }
+}
+
+const deck = new Deck();
+</script>
+</body>
+</html>
